@@ -155,7 +155,8 @@ class SessaoService
 
         return [
             'plataforma'  => in_array($plataforma, self::PLATAFORMAS, true) ? $plataforma : 'web',
-            'dispositivo' => Str::limit(strip_tags((string) $request->header('X-Dispositivo')), 100, '') ?: null,
+            // O app/site envia o nome codificado (encodeURIComponent); aqui volta ao texto normal
+            'dispositivo' => Str::limit(strip_tags(rawurldecode((string) $request->header('X-Dispositivo'))), 100, '') ?: null,
             'ip'          => $request->ip(),
             'user_agent'  => $request->userAgent(),
         ];
