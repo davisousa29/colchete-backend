@@ -22,4 +22,11 @@ Schedule::command('model:prune')
     ->withoutOverlapping()
     ->onOneServer();
 
-Schedule::command('payments:conciliar')->everyFifteenMinutes()->withoutOverlapping();
+Schedule::command('payments:conciliar')
+    ->everyFifteenMinutes()
+    ->withoutOverlapping();
+
+Schedule::command('sessoes:limpar')
+    ->dailyAt('03:30')
+    ->timezone('America/Sao_Paulo')
+    ->withoutOverlapping();

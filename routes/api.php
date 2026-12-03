@@ -22,6 +22,8 @@ use App\Http\Controllers\Api\Termo\TermoController;
 use App\Http\Controllers\Api\Auth\CadastroController;
 use App\Http\Controllers\Api\Conta\ContaController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\Auth\SessaoController;
+use App\Http\Controllers\Api\Conta\SessoesController;
 
 // Limites de tentativas (throttle:<nome>): definidos no AppServiceProvider,
 // cada um com o próprio contador
@@ -33,9 +35,7 @@ Route::prefix('auth')->group(function () {
     Route::post('/register/reenviar',  [CadastroController::class, 'reenviar'])->middleware('throttle:cadastro-reenviar');
     Route::post('/login',    [AuthController::class, 'login'])->middleware('throttle:login');
     Route::post('/refresh', [AuthController::class, 'refresh'])->middleware('throttle:refresh');
-
-    // Login com Google
-    Route::post('/google', [GoogleAuthController::class, 'login'])->middleware('throttle:login-google');
+    Route::post('/sessoes/substituir', [SessaoController::class, 'substituir'])->middleware('throttle:login');
 
     // Recuperação de senha
     Route::post('/recuperar-senha', [RecuperacaoSenhaController::class, 'solicitar'])->middleware('throttle:recuperar-senha');
@@ -58,7 +58,7 @@ Route::prefix('2fa')->group(function () {
 });
 
 // ── Rotas protegidas — token JWT ───────────────────────────
-Route::middleware('auth:api')->group(function () {
+Route::middleware(['auth:api', 'sessao.ativa'])->group(function () {
 
     Route::prefix('auth')->group(function () {
         Route::get('/me',      [AuthController::class, 'me']);
@@ -67,7 +67,9 @@ Route::middleware('auth:api')->group(function () {
 
     // Conta: fora dos bloqueios de termos e de assinatura (exigência das lojas)
     Route::delete('/conta', [ContaController::class, 'destroy'])->middleware('throttle:exclusao-conta');
-    Route::put('/conta/senha', [ContaController::class, 'alterarSenha'])->middleware('throttle:alteracao-senha');
+    Route::put('/conta/senha', [ContaController::class, 'alterarSenha'])->middleware('throttle:alteracao-senha');    // Dispositivos conectados: disponível mesmo com a assinatura vencida (é segurança da conta)
+    Route::get('/conta/sessoes',         [SessoesController::class, 'index']);
+    Route::delete('/conta/sessoes/{id}', [SessoesController::class, 'destroy'])->whereUuid('id');
 
     Route::prefix('termos')->group(function () {
         Route::get('/pendentes', [TermoController::class, 'pendentes']);

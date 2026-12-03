@@ -168,8 +168,7 @@ return [
     */
 
     'persistent_claims' => [
-        // 'foo',
-        // 'bar',
+        'sid', // id da sessão (tabela sessoes): sem ele, o token renovado perderia o vínculo com o aparelho
     ],
 
     /*

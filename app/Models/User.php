@@ -91,4 +91,9 @@ class User extends Authenticatable implements JWTSubject
     {
         return $this->hasMany(AceiteTermo::class, 'user_id');
     }
+
+    public function sessoes()
+    {
+        return $this->hasMany(Sessao::class);
+    }
 }

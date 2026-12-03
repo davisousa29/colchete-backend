@@ -10,6 +10,7 @@ use App\Support\Document;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
+use App\Services\Auth\SessaoService;
 
 class CadastroController extends Controller
 {
@@ -104,7 +105,7 @@ class CadastroController extends Controller
     }
 
     // ── 2. Confere o código e cria a conta ────────────────────────────────────
-    public function confirmar(Request $request)
+    public function confirmar(Request $request, SessaoService $sessoes)
     {
         $request->merge(['email' => strtolower(trim($request->email ?? ''))]);
 
@@ -134,7 +135,7 @@ class CadastroController extends Controller
             return $this->erro($e);
         }
 
-        $token = auth()->login($user);
+        $token = $sessoes->abrir($user, $request);
 
         return response()->json([
             'message' => 'Conta criada com sucesso.',

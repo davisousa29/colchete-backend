@@ -13,13 +13,14 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
+use App\Services\Auth\SessaoService;
 
 class ContaController extends Controller
 {
     public function __construct(private ExclusaoContaService $exclusao) {}
 
     // ── Alteração de senha pelo usuário logado (confirmada com a senha atual) ─
-    public function alterarSenha(Request $request)
+    public function alterarSenha(Request $request, SessaoService $sessoes)
     {
         /** @var User $user */
         $user = $request->user();
@@ -67,6 +68,9 @@ class ContaController extends Controller
 
         $user->password = Hash::make($request->password);
         $user->save();
+
+        // Senha nova: os outros aparelhos precisam entrar de novo (este continua)
+        $sessoes->encerrarTodas($user, 'senha_alterada', exceto: $sessoes->idAtual());
 
         $this->avisarAlteracaoDeSenha($user);
 

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Configuracao2fa;
 use Illuminate\Http\Request;
 use PragmaRX\Google2FA\Google2FA;
+use App\Services\Auth\SessaoService;
 
 class DoisFatoresController extends Controller
 {
@@ -208,7 +209,7 @@ class DoisFatoresController extends Controller
     }
 
     // ── LOGIN 2FA - Passo B: verificar código e finalizar o login ─────────────
-    public function verificarLogin(Request $request)
+    public function verificarLogin(Request $request, SessaoService $sessoes)
     {
         $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
             'email'  => 'required|string|email',
@@ -273,7 +274,7 @@ class DoisFatoresController extends Controller
         }
 
         // ── Código válido — gera o token e finaliza o login ───────────────────
-        $token = auth()->login($user);
+        $token = $sessoes->abrir($user, $request);
 
         // Remove a config de 2FA do objeto de resposta (não precisa vazar)
         $user->unsetRelation('configuracao2fa');

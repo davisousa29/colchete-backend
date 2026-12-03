@@ -7,12 +7,13 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use PHPOpenSourceSaver\JWTAuth\Exceptions\JWTException;
+use App\Services\Auth\SessaoService;
 
 class AuthController extends Controller
 {
     // ── Login ─────────────────────────────────────────────────────────────────
 
-    public function login(Request $request)
+    public function login(Request $request, SessaoService $sessoes)
     {
         $request->merge([
             'email' => strtolower(trim($request->email ?? '')),
@@ -30,36 +31,37 @@ class AuthController extends Controller
             ], 422);
         }
 
-        // Verifica as credenciais SEM logar ainda (para checar o 2FA antes)
-        $token = auth()->attempt([
+        // Confere as credenciais SEM emitir token (o token só nasce pelo SessaoService)
+        $credenciais = [
             'email'    => $request->email,
             'password' => $request->password,
             'active'   => true,
-        ]);
+        ];
 
-        if (!$token) {
+        if (!auth()->validate($credenciais)) {
             return response()->json([
                 'message' => 'Email ou senha incorretos.',
             ], 401);
         }
 
-        $user   = auth()->user();
+        $user   = User::where('email', $request->email)->first();
         $config = $user->configuracao2fa;
 
-        // Se tem 2FA ativo, NÃO devolve o token — pede o segundo fator
+        // Se tem 2FA ativo, ainda não abre sessão: pede o segundo fator
         if ($config && $config->ativo && $config->confirmado_em) {
-            // Invalida o token recém-gerado (o login só se completa após o 2FA)
-            auth()->logout();
-
             return response()->json([
-                'message'         => 'Verificação em duas etapas necessária.',
-                'requer_2fa'      => true,
-                'metodos'         => $this->metodosDisponiveis($config),
-                'email'           => $user->email,
+                'message'    => 'Verificação em duas etapas necessária.',
+                'requer_2fa' => true,
+                'metodos'    => $this->metodosDisponiveis($config),
+                'email'      => $user->email,
             ], 200);
         }
 
-        // Sem 2FA — login normal
+        // Sem 2FA: abre a sessão (aplica o limite de dispositivos)
+        $token = $sessoes->abrir($user, $request);
+
+        $user->unsetRelation('configuracao2fa');
+
         return response()->json([
             'message' => 'Login realizado com sucesso.',
             'user'    => $user,
@@ -87,8 +89,9 @@ class AuthController extends Controller
 
     // ── Logout ────────────────────────────────────────────────────────────────
 
-    public function logout()
+    public function logout(SessaoService $sessoes)
     {
+        $sessoes->encerrarAtual('logout');
         auth()->logout();
 
         return response()->json([
@@ -98,7 +101,7 @@ class AuthController extends Controller
 
     // ── Renovação do token ────────────────────────────────────────────────────
 
-    public function refresh()
+    public function refresh(SessaoService $sessoes)
     {
         try {
             // Valida o token (mesmo vencido), confere a janela de renovação,
@@ -121,6 +124,20 @@ class AuthController extends Controller
                 'message' => 'Sessão expirada. Faça login novamente.',
             ], 401);
         }
+
+        // A sessão deste aparelho ainda vale? (pode ter sido desconectada em outro)
+        $sessao = $sessoes->validar($user, auth()->payload()->get('sid'));
+
+        if (!$sessao) {
+            auth()->invalidate();
+
+            return response()->json([
+                'message' => 'Sua sessão foi encerrada. Entre novamente.',
+                'code'    => 'sessao_encerrada',
+            ], 401);
+        }
+
+        $sessoes->registrarAcesso($sessao);
 
         return response()->json([
             'user'  => $user,

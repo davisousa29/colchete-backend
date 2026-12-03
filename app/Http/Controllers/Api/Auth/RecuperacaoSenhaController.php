@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rules\Password;
+use App\Services\Auth\SessaoService;
 
 class RecuperacaoSenhaController extends Controller
 {
@@ -75,7 +76,7 @@ class RecuperacaoSenhaController extends Controller
     }
 
     // ── 2. Validar código e redefinir senha ───────────────────────────────────
-    public function redefinir(Request $request)
+    public function redefinir(Request $request, SessaoService $sessoes)
     {
         $request->merge(['email' => strtolower(trim($request->email ?? ''))]);
 
@@ -155,6 +156,9 @@ class RecuperacaoSenhaController extends Controller
 
         $user->password = Hash::make($request->password);
         $user->save();
+
+        // Quem redefine pelo e-mail não está logado: todos os aparelhos saem
+        $sessoes->encerrarTodas($user, 'senha_redefinida');
 
         // Marca o código como usado
         $registro->update(['usado' => true]);
